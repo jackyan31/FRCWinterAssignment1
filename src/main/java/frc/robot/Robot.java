@@ -29,6 +29,7 @@ import frc.robot.subsystems.arm.Arm;
 import frc.robot.subsystems.arm.ArmControls;
 import frc.robot.subsystems.drive.Drive;
 import frc.robot.subsystems.elevator.Elevator;
+import frc.robot.subsystems.hang.Hang;
 import frc.robot.subsystems.obstacles.ObstacleAvoidance;
 import frc.robot.subsystems.tracking.Tracking;
 import frc.robot.subsystems.vision.Vision;
@@ -56,6 +57,7 @@ public class Robot extends LoggedRobot {
     private Drive drive;
     private Elevator elevator;
     private Arm arm;
+    private Hang hang;
     private Vision vision;
     private Tracking tracking;
     private ObstacleAvoidance obstacles;
@@ -148,6 +150,7 @@ public class Robot extends LoggedRobot {
         tracking.periodic();
         drive.periodic();
         vision.periodic();
+        hang.periodic();
         Logger.recordOutput("Practice/Pose1", new Pose2d(7.3, 2.12, new Rotation2d(0.0)));
         Logger.recordOutput("Practice/Pose2", new Pose2d(8.713, 2.12, new Rotation2d(0.0)));
 
@@ -238,6 +241,7 @@ public class Robot extends LoggedRobot {
         vision = Vision.getInstance();
         tracking = Tracking.getInstance();
         superstructure = SS.getInstance();
+        hang = Hang.getInstance();
         controls = new ArmControls(arm);
         // controls = new ControlScheme(superstructure, drive);
         autoSelector = new AutoSelector();
