@@ -13,7 +13,7 @@ import frc.robot.util.Util;
 
 public class ControlScheme extends Controls{
     private static final double ROTATION_INPUT_SCALE = 0.5;
-    private static final int GYRO_ZERO_POV_deg = 180;
+    private static final int GYRO_ZERO_POV_deg = 270; // Arrow Pad left
     private static final double TRACKING_TRIGGER_THRESHOLD = 0.5;
 
     private final SS ss;
@@ -50,9 +50,17 @@ public class ControlScheme extends Controls{
         }
 
         ss.set(Flag.HOME, OI.DR.getBackButton());
-        ss.set(Flag.MANUAL_UP, OI.DR.getAButton());
-        ss.set(Flag.MANUAL_DOWN, OI.DR.getBButton());
-        ss.set(Flag.SCORE_LOW, OI.DR.getXButton());
-        ss.set(Flag.SCORE_HIGH, OI.DR.getYButton());
+
+        ss.set(Flag.INTAKE, OI.DR.getRightBumperButton());
+        ss.set(Flag.RELEASE, OI.DR.getLeftBumperButton());
+
+        ss.set(Flag.SCORE_L1, OI.DR.getAButton());
+        ss.set(Flag.SCORE_L2, OI.DR.getBButton());
+        ss.set(Flag.SCORE_L3, OI.DR.getXButton());
+        ss.set(Flag.SCORE_L4, OI.DR.getYButton());
+
+        ss.set(Flag.MANUAL_UP, OI.DR.getPOV() == 0);
+        ss.set(Flag.MANUAL_DOWN, OI.DR.getPOV() == 180);
+        
     }
 }

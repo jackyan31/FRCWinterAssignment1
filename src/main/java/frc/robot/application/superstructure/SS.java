@@ -4,7 +4,10 @@ import frc.robot.ControlScheme;
 import frc.robot.subsystems.SubsystemBase;
 import frc.robot.subsystems.drive.Drive;
 import frc.robot.subsystems.elevator.Elevator;
+import frc.robot.subsystems.elevator.Elevator.Level;
 import frc.robot.subsystems.elevator.ElevatorConstants;
+import frc.robot.subsystems.intake.Intake;
+import frc.robot.subsystems.hang.Hang;
 
 import java.util.EnumSet;
 
@@ -14,10 +17,19 @@ public class SS extends SubsystemBase<SS.Command> {
 
     public enum Flag {
         HOME,
+        HANG,
+        INTAKE,
+        RELEASE,
+        SCORE_L1,
+        SCORE_L2,
+        SCORE_L3,
+        SCORE_L4,
+        MANUAL_UP,
+        MANUAL_DOWN,
+
+        //temporary
         SCORE_LOW,
         SCORE_HIGH,
-        MANUAL_UP,
-        MANUAL_DOWN
     }
 
     public enum Command {
@@ -25,18 +37,28 @@ public class SS extends SubsystemBase<SS.Command> {
         HOMING,
         STOWING,
         SCORING,
+        INTAKING,
+        HANGING,
         MANUAL
     }
 
     private enum Scoring {
         RAISING,
         SETTLING,
-        READY
+        READY,
+        RELEASING
+    }
+
+    private enum Intaking {
+        POSITIONING,
+        ACQUIRING,
+        HOLDING
     }
 
     private static final double MANUAL_VOLTS = 2.0;
     private static final double SCORE_LOW_HEIGHT_m = 1.2;
     private static final double SETTLE_TIME_s = 0.2;
+    private static final double INTAKE_HEIGHT_m = ElevatorConstants.MIN_HEIGHT_m;
 
     private static SS instance;
 
@@ -44,6 +66,8 @@ public class SS extends SubsystemBase<SS.Command> {
 
     private final Elevator elevator;
     private final Drive drive;
+    private final Intake intake;
+    private final Hang hang;
 
     private double scoreTarget_m = ElevatorConstants.MIN_HEIGHT_m;
 
@@ -56,6 +80,8 @@ public class SS extends SubsystemBase<SS.Command> {
 
     private SS() {
         super("Superstructure");
+        intake = Intake.getInstance();
+        hang = Hang.getInstance();
         elevator = Elevator.getInstance();
         drive = Drive.getInstance();
         setCommand(Command.IDLE);
@@ -95,32 +121,80 @@ public class SS extends SubsystemBase<SS.Command> {
     public void handle() {
         if (has(Flag.HOME)) {
             setCommand(Command.HOMING);
-        } else if (has(Flag.MANUAL_UP) || has(Flag.MANUAL_DOWN)) {
+        } 
+        
+        
+        else if (has(Flag.MANUAL_UP) || has(Flag.MANUAL_DOWN)) {
             setCommand(Command.MANUAL);
-        } else if (has(Flag.SCORE_HIGH)) {
-            scoreTarget_m = ElevatorConstants.MAX_HEIGHT_m;
-            setCommand(Command.SCORING);
-        } else if (has(Flag.SCORE_LOW)) {
-            scoreTarget_m = SCORE_LOW_HEIGHT_m;
-            setCommand(Command.SCORING);
-        } else {
+        } 
+
+        /*
+        else if (has(Flag.HANG)) {
+            setCommand(Command.HANGING);
+
+        } 
+        */
+       //uncomment when finishing hanging logic
+        
+        else if (has(Flag.INTAKE)) {
+            setCommand(Command.INTAKING);
+        }
+        
+        else if (has(Flag.SCORE_HIGH) || has(Flag.SCORE_L4)) {
+            setScoreLevel(Level.L4);
+        } 
+        
+        else if (has(Flag.SCORE_L3)) {
+            setScoreLevel(Level.L3);
+        } 
+
+        else if (has(Flag.SCORE_L2)) {
+            setScoreLevel(Level.L2);
+        } 
+        
+        else if (has(Flag.SCORE_LOW) || has(Flag.SCORE_L1)) {
+            setScoreLevel(Level.L1);
+        } 
+        
+        else {
             setCommand(Command.STOWING);
         }
 
         switch (getCommand()) {
             case HOMING:
-                elevator.home();
+                intake.idle();
+
+                if (firstLoop()) {
+                    elevator.home();
+                }
+
                 break;
             case MANUAL:
+                intake.idle();
                 elevator.manual(has(Flag.MANUAL_UP) ? MANUAL_VOLTS : -MANUAL_VOLTS);
                 break;
+
             case SCORING:
                 handleScoring();
                 break;
+
+            case INTAKING:
+                handleIntaking();
+                break;
+            
+            case HANGING:
+                //placeholder for hanging logic
+                intake.idle();
+                break;
+
             case STOWING:
+                intake.idle();
                 elevator.trackToHeight(ElevatorConstants.MIN_HEIGHT_m);
                 break;
+
             case IDLE:
+                elevator.idle();
+                intake.idle();
                 break;
         }
     }
@@ -130,16 +204,23 @@ public class SS extends SubsystemBase<SS.Command> {
             setSubstate(Scoring.RAISING);
         }
 
+        if (!finishedHoming()) {
+            intake.idle();
+            return;
+        }
+
+        elevator.trackToHeight(scoreTarget_m);
+
         switch ((Scoring) getSubstate()) {
             case RAISING:
-                elevator.trackToHeight(scoreTarget_m);
+                intake.idle();
                 if (elevator.atTarget(ElevatorConstants.TOLERANCE_m)) {
                     setSubstate(Scoring.SETTLING);   
                 }
                 break;
 
             case SETTLING:
-                elevator.trackToHeight(scoreTarget_m);
+                intake.idle();
                 if (!elevator.atTarget(ElevatorConstants.TOLERANCE_m)) {
                     setSubstate(Scoring.RAISING);    
                 } else if (substateElapsed(SETTLE_TIME_s)) {
@@ -148,12 +229,96 @@ public class SS extends SubsystemBase<SS.Command> {
                 break;
 
             case READY:
-                elevator.trackToHeight(scoreTarget_m);
+                intake.idle();
+
                 if (!elevator.atTarget(ElevatorConstants.TOLERANCE_m)) {
-                    setSubstate(Scoring.RAISING);   
+                    setSubstate(Scoring.RAISING);
+
+                } else if (has(Flag.RELEASE)) {
+                    setSubstate(Scoring.RELEASING);
+                }
+                break;
+
+            //dropping the thingy
+            case RELEASING:
+                if (!elevator.atTarget(ElevatorConstants.TOLERANCE_m)) {
+                    intake.idle();
+                    setSubstate(Scoring.RAISING);
+
+                } 
+                
+                else if (!has(Flag.RELEASE)) {
+                    intake.idle();
+                    setSubstate(Scoring.READY);
+
+                } 
+                
+                else {
+                    intake.release();
                 }
                 break;
         }
+    }
+
+    private void handleIntaking() {
+        if (firstLoop()) {
+            setSubstate(Intaking.POSITIONING);
+        }
+
+        if (!finishedHoming()) {
+            intake.idle();
+            return;
+        }
+
+        elevator.trackToHeight(INTAKE_HEIGHT_m);
+
+        switch ((Intaking) getSubstate()) {
+            case POSITIONING:
+            intake.idle(); //waiting for elevator to go down
+
+            if (elevator.atTarget(ElevatorConstants.TOLERANCE_m)) {
+                setSubstate(Intaking.ACQUIRING);
+            }
+
+            break;
+
+            case ACQUIRING:
+            if (!elevator.atTarget(ElevatorConstants.TOLERANCE_m)) {
+                intake.idle();
+                setSubstate(Intaking.POSITIONING);
+            } 
+            
+            else {
+                intake.intake();
+                if (intake.hasGamePiece()) {
+                    setSubstate(Intaking.HOLDING);
+                }
+            }
+
+            break;
+
+            case HOLDING:
+                intake.idle();
+                break;
+        }
+    
+    }
+
+
+    private void setScoreLevel(Level level) {
+        boolean targetChanged;
+        targetChanged = (scoreTarget_m != level.height_m);
+
+        scoreTarget_m = level.height_m;
+        setCommand(Command.SCORING);
+
+        if (targetChanged) {
+            setSubstate(Scoring.RAISING);
+        }
+    }
+
+    private boolean finishedHoming() {
+        return elevator.isZeroed() && elevator.isHomingCorrectly();
     }
 
     @Override

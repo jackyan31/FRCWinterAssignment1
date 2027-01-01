@@ -35,6 +35,22 @@ public class Elevator extends SubsystemBase<Elevator.Command> {
         HOLDING
     }
 
+    //An enum method for going to different height levels of coral conveniently
+    public enum Level {
+        L1(L1_HEIGHT_m),
+        L2(L2_HEIGHT_m),
+        L3(L3_HEIGHT_m),
+        L4(L4_HEIGHT_m);
+
+        public final double height_m;
+
+        Level(double height) {
+            this.height_m = height;
+        }
+    }
+
+
+
     private static Elevator instance;
 
     private final Motor motor;
@@ -50,6 +66,7 @@ public class Elevator extends SubsystemBase<Elevator.Command> {
     private double voltsTarget = 0.0;
     private boolean hallDetected = false;
     private boolean zeroed = false;
+    private boolean homingCorrectly = true;
 
     public static Elevator getInstance() {
         if (instance == null) {
@@ -90,7 +107,14 @@ public class Elevator extends SubsystemBase<Elevator.Command> {
 
     @Override
     public void handle() {
+
+        if (!isHomingCorrectly()) {
+            motor.stop();
+            return;
+        }
+            
         switch (getCommand()) {
+
             case DISABLED:
                 motor.stop();
                 break;
@@ -105,20 +129,43 @@ public class Elevator extends SubsystemBase<Elevator.Command> {
                 }
                 switch ((Homing) getSubstate()) {
                     case SEEKING:
-                        motor.setVoltage(HOMING_VOLTS);
+
+                        //if homing finished
                         if (Robot.isSimulation() || hallDetected) {
+                            motor.stop();
                             motor.zeroPosition(MIN_HEIGHT_m);
+                            targetHeight_m = MIN_HEIGHT_m;
                             zeroed = true;
                             setSubstate(Homing.SETTLED);   
                         }
+
+                        //If homing lasted for too long then theres a problem
+                        else if (substateElapsed(5)) {
+                            motor.stop();
+                            zeroed = false;
+                            homingCorrectly = false;
+                            setCommand(Command.DISABLED); 
+                        }
+
+                        else {
+                            motor.setVoltage(HOMING_VOLTS);
+                        }
+                        
                         break;
                     case SETTLED:
+                        motor.stop();
                         setCommand(Command.IDLE);          
                         break;
                 }
                 break;
 
             case GO_TO_HEIGHT:
+                //zero b4 u can go to any height
+                if (!isZeroed()) {
+                    motor.stop();
+                    break;
+                }
+                
                 if (firstLoop()) {
                     setSubstate(Travel.MOVING);
                 }
@@ -167,17 +214,30 @@ public class Elevator extends SubsystemBase<Elevator.Command> {
     }
 
     public void trackToHeight(double height_m) {
+        if (!isZeroed() || !homingCorrectly) {
+            return;
+        }
+
         targetHeight_m = MathUtil.clamp(height_m, MIN_HEIGHT_m, MAX_HEIGHT_m);
         setCommand(Command.GO_TO_HEIGHT);
     }
 
     public void manual(double volts) {
+        if (!isZeroed() || !homingCorrectly) {
+            return;
+        }
+
         voltsTarget = volts;
         setCommand(Command.MANUAL);
     }
 
     public double getHeight() {
         return motor.getPosition();
+    }
+
+    //Go to a specific level of coral
+    public void goToLevel(Level level) {
+        trackToHeight(level.height_m);
     }
 
     public double getTargetHeight() {
@@ -190,5 +250,15 @@ public class Elevator extends SubsystemBase<Elevator.Command> {
 
     public boolean isZeroed() {
         return zeroed || Robot.isSimulation();
+    }
+
+    public boolean isHomingCorrectly() {
+        return homingCorrectly;
+    }
+
+    public void clearHomingStatus() {
+        homingCorrectly = true;
+        zeroed = false;
+        setCommand(Command.DISABLED);
     }
 }
