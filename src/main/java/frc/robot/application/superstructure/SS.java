@@ -26,10 +26,6 @@ public class SS extends SubsystemBase<SS.Command> {
         SCORE_L4,
         MANUAL_UP,
         MANUAL_DOWN,
-
-        //temporary
-        SCORE_LOW,
-        SCORE_HIGH,
     }
 
     public enum Command {
@@ -140,7 +136,7 @@ public class SS extends SubsystemBase<SS.Command> {
             setCommand(Command.INTAKING);
         }
         
-        else if (has(Flag.SCORE_HIGH) || has(Flag.SCORE_L4)) {
+        else if (has(Flag.SCORE_L4)) {
             setScoreLevel(Level.L4);
         } 
         
@@ -152,7 +148,7 @@ public class SS extends SubsystemBase<SS.Command> {
             setScoreLevel(Level.L2);
         } 
         
-        else if (has(Flag.SCORE_LOW) || has(Flag.SCORE_L1)) {
+        else if (has(Flag.SCORE_L1)) {
             setScoreLevel(Level.L1);
         } 
         
