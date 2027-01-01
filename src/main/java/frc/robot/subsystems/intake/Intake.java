@@ -10,7 +10,6 @@ import frc.robot.devices.halleffect.HallEffectConfig;
 import frc.robot.devices.motor.Motor;
 import frc.robot.devices.motor.MotorConfig;
 import frc.robot.subsystems.SubsystemBase;
-import frc.robot.subsystems.arm.Arm;
 
 public class Intake extends SubsystemBase<Intake.Command>{
     
@@ -26,6 +25,8 @@ public class Intake extends SubsystemBase<Intake.Command>{
     private final MotorConfig intakeMotorConfig;
 
     private final HallEffect intakeSensor;
+
+    private final Intake2d intake2d;
 
     public static Intake getInstance() {
         if (instance == null) {
@@ -61,6 +62,9 @@ public class Intake extends SubsystemBase<Intake.Command>{
             new HallEffectConfig(HALL_EFFECT_CHANNEL)
                     .withInverted(HALL_INVERTED)
                     .withDebounce(HALL_DEBOUNCE_s, HALL_DEBOUNCE_TYPE));
+
+        this.intake2d = new Intake2d(scope() + "/Intake2d",
+                new Color8Bit(MEASURED_COLOR_RED, MEASURED_COLOR_GREEN, MEASURED_COLOR_BLUE));
     }
 
     @Override
@@ -96,8 +100,11 @@ public class Intake extends SubsystemBase<Intake.Command>{
 
     @Override
     public void outputPeriodic() {
-        // TODO: do the 2d stuff
-        
+        // Roller angle in degrees comes from the leader motor's position (measurement unit is rotations).
+        double rollerAngle_deg = intakeMotor_2.getPosition() * 360.0;
+        intake2d.setRollerAngle(rollerAngle_deg);
+        intake2d.periodic();
+
         Logger.recordOutput(scope() + "/IntakeSensor", intakeSensor.get());
         Logger.recordOutput(scope() + "/IntakeMotorVoltage", intakeMotor_2.getVoltage());
         Logger.recordOutput(scope() + "/IntakeMotorVelocity", intakeMotor_2.getVelocity());
