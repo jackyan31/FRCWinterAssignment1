@@ -42,10 +42,16 @@ public final class ElevatorConstants {
     public static final double HALL_DEBOUNCE_s = 0.1;
     public static final DebounceType HALL_DEBOUNCE_TYPE = DebounceType.kRising;
 
-    public static final double MIN_HEIGHT_m = 0.2191;
-    public static final double MAX_HEIGHT_m = 1.724;
+    public static final double MIN_HEIGHT_m = 0.0;
+    public static final double MAX_HEIGHT_m = 2.0;
     public static final double STROKE_m = MAX_HEIGHT_m - MIN_HEIGHT_m;
-    public static final double TOLERANCE_m = 0.5;
+
+    public static final double L1_HEIGHT_m = 0.46;
+    public static final double L2_HEIGHT_m = 0.81;
+    public static final double L3_HEIGHT_m = 1.21;
+    public static final double L4_HEIGHT_m = 1.83;
+
+    public static final double TOLERANCE_m = 0.05;
 
     public static final double MIN_HEIGHT_R = -14.812;
     public static final double MAX_HEIGHT_R = 1.262;
