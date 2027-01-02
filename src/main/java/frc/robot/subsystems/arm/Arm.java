@@ -16,7 +16,8 @@ public class Arm extends SubsystemBase<Arm.Command>{
         IDLE,
         HOMING,
         GO_TO_ANGLE,
-        MANUAL
+        MANUAL,
+        GO_TO_PICKUP
     }
 
     public enum TravelSubstate {
@@ -109,6 +110,11 @@ public class Arm extends SubsystemBase<Arm.Command>{
             case MANUAL:
                 armDrivingMotor_2.setVoltage(targetVolts);
                 break;
+            
+            case GO_TO_PICKUP: 
+                armDrivingMotor_2.setMotionMagic(targetAngle_deg);
+                break;
+            
         }
     }
 
@@ -147,5 +153,10 @@ public class Arm extends SubsystemBase<Arm.Command>{
     public void goToAngle(double angle_deg) {
         setTargetAngle(angle_deg);
         setCommand(Command.GO_TO_ANGLE);
+    }
+
+    public void goToPickUp(double angle_deg) {
+        setTargetAngle(angle_deg);
+        setCommand(Command.GO_TO_PICKUP);
     }
 }
