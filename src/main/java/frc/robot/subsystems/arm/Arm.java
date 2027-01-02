@@ -30,6 +30,7 @@ public class Arm extends SubsystemBase<Arm.Command>{
 
     private double targetAngle_deg = STOW_ANGLE_deg;
     private double targetVolts = IDLE_VOLTS;
+    private boolean homed = false;
 
     private final Arm2d measured2d = new Arm2d(scope() + "/Measured2d", VISUAL_LENGTH_m,
             new Color8Bit(MEASURED_COLOR_RED, MEASURED_COLOR_GREEN, MEASURED_COLOR_BLUE));
@@ -83,7 +84,25 @@ public class Arm extends SubsystemBase<Arm.Command>{
                 break;
 
             case HOMING:
-                
+                if (firstLoop()) {
+                    setTargetAngle(STOW_ANGLE_deg);
+                    setSubstate(TravelSubstate.MOVING);
+                }
+                switch ((TravelSubstate) getSubstate()) {
+                    case MOVING:
+                        armDrivingMotor_2.setMotionMagic(targetAngle_deg);
+                        if (atTargetAngle(ANGLE_TOLERANCE_deg)) {
+                            homed = true;
+                            setCommand(Command.IDLE);
+                        }
+                        break;
+                    case HOLDING:
+                        if (!atTargetAngle(ANGLE_TOLERANCE_deg)) {
+                            setSubstate(TravelSubstate.MOVING);
+                        }
+                        armDrivingMotor_2.setMotionMagic(targetAngle_deg);
+                        break;
+                }
                 break;
 
             case GO_TO_ANGLE:
@@ -121,6 +140,7 @@ public class Arm extends SubsystemBase<Arm.Command>{
 
         Logger.recordOutput(scope() + "/Angle_deg", getCurrentAngle());
         Logger.recordOutput(scope() + "/TargetAngle_deg", targetAngle_deg);
+        Logger.recordOutput(scope() + "/Homed", homed);
     }
 
     public boolean atTargetAngle(double tol) {
@@ -139,12 +159,26 @@ public class Arm extends SubsystemBase<Arm.Command>{
         this.targetVolts = volts;
     }
 
+    public boolean isHomed() {
+        return homed;
+    }
+
+    public void home() {
+        homed = false;
+        setTargetAngle(STOW_ANGLE_deg);
+        setCommand(Command.HOMING);
+    }
+
     public void goToVoltsManual(double volts) {
         setTargetVolts(volts);
         setCommand(Command.MANUAL);
     }
 
     public void goToAngle(double angle_deg) {
+        if (!homed) {
+            home();
+            return;
+        }
         setTargetAngle(angle_deg);
         setCommand(Command.GO_TO_ANGLE);
     }

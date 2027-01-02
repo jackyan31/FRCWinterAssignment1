@@ -3,6 +3,8 @@ package frc.robot;
 import frc.robot.application.superstructure.SS;
 import frc.robot.application.superstructure.SS.Flag;
 import frc.robot.devices.controller.OI;
+import frc.robot.subsystems.arm.Arm;
+import frc.robot.subsystems.arm.ArmControls;
 import frc.robot.subsystems.drive.Drive;
 import frc.robot.subsystems.drive.PathingMode;
 import frc.robot.subsystems.drive.PathingOverride;
@@ -13,16 +15,21 @@ import frc.robot.util.Util;
 
 public class ControlScheme extends Controls{
     private static final double ROTATION_INPUT_SCALE = 0.5;
+    private static final double ARM_MANUAL_THRESHOLD = 0.8;
     private static final int GYRO_ZERO_POV_deg = 270; // Arrow Pad left
     private static final double TRACKING_TRIGGER_THRESHOLD = 0.5;
 
     private final SS ss;
     private final Drive drive;
+    private final Arm arm;
+    private final ArmControls armControls;
 
     public ControlScheme(SS ss, Drive drive) {
         super();
         this.ss = ss;
         this.drive = drive;
+        this.arm = Arm.getInstance();
+        this.armControls = new ArmControls(arm);
     }
 
     public void init() {
@@ -49,9 +56,15 @@ public class ControlScheme extends Controls{
             drive.setOverride(PathingOverride.NONE);
         }
 
+        boolean armManual = OI.DR.getRightTriggerAxis() > ARM_MANUAL_THRESHOLD
+                || OI.DR.getLeftTriggerAxis() > ARM_MANUAL_THRESHOLD;
+        ss.set(Flag.ARM_MANUAL, armManual);
+        if (armManual) {
+            armControls.update();
+        }
+
         ss.set(Flag.HOME, OI.DR.getBackButton());
 
-        // Endgame deep hang: hold to run the climb sequence.
         ss.set(Flag.HANG, OI.DR.getStartButton());
 
         ss.set(Flag.INTAKE, OI.DR.getRightBumperButton());

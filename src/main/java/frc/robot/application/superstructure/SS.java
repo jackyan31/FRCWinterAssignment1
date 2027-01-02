@@ -1,6 +1,7 @@
 package frc.robot.application.superstructure;
 
 import frc.robot.subsystems.SubsystemBase;
+import frc.robot.subsystems.arm.Arm;
 import frc.robot.subsystems.drive.Drive;
 import frc.robot.subsystems.elevator.Elevator;
 import frc.robot.subsystems.elevator.Elevator.Level;
@@ -26,10 +27,9 @@ public class SS extends SubsystemBase<SS.Command> {
         SCORE_L4,
         MANUAL_UP,
         MANUAL_DOWN,
-
-        //temporary
-        SCORE_LOW,
-        SCORE_HIGH,
+        ARM_MANUAL,
+        STOW_LOW,
+        STOW_HIGH,
     }
 
     public enum Command {
@@ -73,8 +73,10 @@ public class SS extends SubsystemBase<SS.Command> {
     private final Drive drive;
     private final Intake intake;
     private final Hang hang;
+    private final Arm arm;
 
     private double scoreTarget_m = ElevatorConstants.MIN_HEIGHT_m;
+    private double scoreAngle_deg = SSConstants.STOW_HIGH_ANGLE_deg;
 
     public static SS getInstance() {
         if (instance == null) {
@@ -89,6 +91,7 @@ public class SS extends SubsystemBase<SS.Command> {
         hang = Hang.getInstance();
         elevator = Elevator.getInstance();
         drive = Drive.getInstance();
+        arm = Arm.getInstance();
         setCommand(Command.IDLE);
     }
 
@@ -137,26 +140,26 @@ public class SS extends SubsystemBase<SS.Command> {
             setCommand(Command.HANGING);
         }
 
-else if (has(Flag.INTAKE)) {
+        else if (has(Flag.INTAKE)) {
             setCommand(Command.INTAKING);
         }
-        
-        else if (has(Flag.SCORE_HIGH) || has(Flag.SCORE_L4)) {
+
+        else if (has(Flag.SCORE_L4)) {
             setScoreLevel(Level.L4);
-        } 
-        
+        }
+
         else if (has(Flag.SCORE_L3)) {
             setScoreLevel(Level.L3);
-        } 
+        }
 
         else if (has(Flag.SCORE_L2)) {
             setScoreLevel(Level.L2);
-        } 
-        
-        else if (has(Flag.SCORE_LOW) || has(Flag.SCORE_L1)) {
+        }
+
+        else if (has(Flag.SCORE_L1)) {
             setScoreLevel(Level.L1);
-        } 
-        
+        }
+
         else {
             setCommand(Command.STOWING);
         }
@@ -164,11 +167,13 @@ else if (has(Flag.INTAKE)) {
         switch (getCommand()) {
             case HOMING:
                 intake.idle();
-
                 if (firstLoop()) {
                     elevator.home();
+                    arm.home();
                 }
-
+                if (elevator.isZeroed() && elevator.isHomingCorrectly() && arm.isHomed()) {
+                    setCommand(Command.IDLE);
+                }
                 break;
             case MANUAL:
                 intake.idle();
@@ -176,20 +181,19 @@ else if (has(Flag.INTAKE)) {
                 break;
 
             case SCORING:
-                handleScoring();
+                handleScoring(has(Flag.ARM_MANUAL));
                 break;
 
             case INTAKING:
-                handleIntaking();
+                handleIntaking(has(Flag.ARM_MANUAL));
                 break;
-            
+
             case HANGING:
-                handleHanging();
+                handleHanging(has(Flag.ARM_MANUAL));
                 break;
 
             case STOWING:
-                intake.idle();
-                elevator.trackToHeight(ElevatorConstants.MIN_HEIGHT_m);
+                handleStowing(has(Flag.ARM_MANUAL));
                 break;
 
             case IDLE:
@@ -199,7 +203,7 @@ else if (has(Flag.INTAKE)) {
         }
     }
 
-    private void handleScoring() {
+    private void handleScoring(boolean armManual) {
         if (firstLoop()) {
             setSubstate(Scoring.RAISING);
         }
@@ -214,53 +218,59 @@ else if (has(Flag.INTAKE)) {
         switch ((Scoring) getSubstate()) {
             case RAISING:
                 intake.idle();
+                if (!armManual) {
+                    arm.goToAngle(SSConstants.STOW_HIGH_ANGLE_deg);
+                }
                 if (elevator.atTarget(ElevatorConstants.TOLERANCE_m)) {
-                    setSubstate(Scoring.SETTLING);   
+                    setSubstate(Scoring.SETTLING);
                 }
                 break;
 
             case SETTLING:
                 intake.idle();
+                if (!armManual) {
+                    arm.goToAngle(SSConstants.STOW_HIGH_ANGLE_deg);
+                }
                 if (!elevator.atTarget(ElevatorConstants.TOLERANCE_m)) {
-                    setSubstate(Scoring.RAISING);    
+                    setSubstate(Scoring.RAISING);
                 } else if (substateElapsed(SETTLE_TIME_s)) {
-                    setSubstate(Scoring.READY);    
+                    setSubstate(Scoring.READY);
                 }
                 break;
 
             case READY:
                 intake.idle();
-
                 if (!elevator.atTarget(ElevatorConstants.TOLERANCE_m)) {
                     setSubstate(Scoring.RAISING);
-
-                } else if (has(Flag.RELEASE)) {
-                    setSubstate(Scoring.RELEASING);
+                } else {
+                    if (!armManual) {
+                        arm.goToAngle(scoreAngle_deg);
+                    }
+                    if ((armManual || arm.atTargetAngle(SSConstants.ANGLE_TOLERANCE_deg))
+                            && has(Flag.RELEASE)) {
+                        setSubstate(Scoring.RELEASING);
+                    }
                 }
                 break;
 
-            //dropping the thingy
             case RELEASING:
                 if (!elevator.atTarget(ElevatorConstants.TOLERANCE_m)) {
                     intake.idle();
                     setSubstate(Scoring.RAISING);
-
-                } 
-                
-                else if (!has(Flag.RELEASE)) {
+                } else if (!has(Flag.RELEASE)) {
                     intake.idle();
                     setSubstate(Scoring.READY);
-
-                } 
-                
-                else {
+                } else {
                     intake.release();
+                    if (!armManual) {
+                        arm.goToAngle(scoreAngle_deg);
+                    }
                 }
                 break;
         }
     }
 
-    private void handleIntaking() {
+    private void handleIntaking(boolean armManual) {
         if (firstLoop()) {
             setSubstate(Intaking.POSITIONING);
         }
@@ -271,6 +281,10 @@ else if (has(Flag.INTAKE)) {
         }
 
         elevator.trackToHeight(INTAKE_HEIGHT_m);
+
+        if (!armManual) {
+            arm.goToAngle(SSConstants.INTAKE_TARGET_ANGLE_deg);
+        }
 
         switch ((Intaking) getSubstate()) {
             case POSITIONING:
@@ -305,6 +319,26 @@ else if (has(Flag.INTAKE)) {
     }
 
 
+    private void handleStowing(boolean armManual) {
+        double stowAngle;
+        if (has(Flag.STOW_LOW)) {
+            stowAngle = SSConstants.STOW_LOW_ANGLE_deg;
+        } else if (has(Flag.STOW_HIGH)) {
+            stowAngle = SSConstants.STOW_HIGH_ANGLE_deg;
+        } else {
+            stowAngle = intake.hasGamePiece()
+                    ? SSConstants.STOW_HIGH_ANGLE_deg
+                    : SSConstants.STOW_LOW_ANGLE_deg;
+        }
+
+        elevator.trackToHeight(ElevatorConstants.MIN_HEIGHT_m);
+        intake.idle();
+
+        if (!armManual) {
+            arm.goToAngle(stowAngle);
+        }
+    }
+
     /**
      * Deep-hang sequence. Assumes a monotonic rotation STOW -> LATCH -> WINCH:
      * LATCHING pivots the arm onto the cage, PULLING winsch the robot up, and
@@ -314,10 +348,14 @@ else if (has(Flag.INTAKE)) {
      * re-commanding the sequence, but the Hang subsystem keeps holding its last
      * commanded angle.
      */
-    private void handleHanging() {
+    private void handleHanging(boolean armManual) {
         // Keep the carriage low and the rollers off while climbing.
         elevator.trackToHeight(ElevatorConstants.MIN_HEIGHT_m);
         intake.idle();
+
+        if (!armManual) {
+            arm.goToAngle(SSConstants.STOW_HIGH_ANGLE_deg);
+        }
 
         if (firstLoop()) {
             double currentAngle_deg = hang.getCurrentAngle();
@@ -352,10 +390,10 @@ else if (has(Flag.INTAKE)) {
     }
 
     private void setScoreLevel(Level level) {
-        boolean targetChanged;
-        targetChanged = (scoreTarget_m != level.height_m);
+        boolean targetChanged = scoreTarget_m != level.height_m;
 
         scoreTarget_m = level.height_m;
+        scoreAngle_deg = scoreAngleFor(level);
         setCommand(Command.SCORING);
 
         if (targetChanged) {
@@ -363,13 +401,23 @@ else if (has(Flag.INTAKE)) {
         }
     }
 
+    private double scoreAngleFor(Level level) {
+        return switch (level) {
+            case L1 -> SSConstants.CORAL_L1_TARGET_ANGLE_deg;
+            case L2 -> SSConstants.CORAL_L2_TARGET_ANGLE_deg;
+            case L3 -> SSConstants.CORAL_L3_TARGET_ANGLE_deg;
+            case L4 -> SSConstants.CORAL_L4_TARGET_ANGLE_deg;
+        };
+    }
+
     private boolean finishedHoming() {
-        return elevator.isZeroed() && elevator.isHomingCorrectly();
+        return elevator.isZeroed() && elevator.isHomingCorrectly() && arm.isHomed();
     }
 
     @Override
     public void outputPeriodic() {
         String[] active = flags.stream().map(Enum::name).toArray(String[]::new);
         Logger.recordOutput(scope() + "/Flags", active);
+        Logger.recordOutput(scope() + "/ScoreAngle_deg", scoreAngle_deg);
     }
 }

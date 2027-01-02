@@ -26,7 +26,6 @@ import frc.robot.constants.Constants;
 import frc.robot.devices.controller.OI;
 import frc.robot.generated.TunerConstants;
 import frc.robot.subsystems.arm.Arm;
-import frc.robot.subsystems.arm.ArmControls;
 import frc.robot.subsystems.drive.Drive;
 import frc.robot.subsystems.elevator.Elevator;
 import frc.robot.subsystems.hang.Hang;
@@ -246,7 +245,6 @@ public class Robot extends LoggedRobot {
         superstructure = SS.getInstance();
         hang = Hang.getInstance();
         intake = Intake.getInstance();
-        //controls = new ArmControls(arm);
         controls = new ControlScheme(superstructure, drive);
         autoSelector = new AutoSelector();
     }

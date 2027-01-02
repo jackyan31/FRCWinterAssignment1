@@ -40,9 +40,7 @@ public final class ArmConstants {
 
     public static final double ANGLE_TOLERANCE_deg = 0.5;
     public static final double IDLE_VOLTS = 0.0;
-    public static final double STOW_ANGLE_deg = 0.0;
-    public static final double RIGHT_TRIGGER_ANGLE_deg = 50.0;
-    public static final double LEFT_TRIGGER_ANGLE_deg = 90.0;
+    public static final double STOW_ANGLE_deg = 75.0;
     public static final double TRIGGER_THRESHOLD = 0.8;
 
     public static final double VISUAL_LENGTH_m = 1.0;
