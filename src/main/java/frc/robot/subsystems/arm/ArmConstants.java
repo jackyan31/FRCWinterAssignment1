@@ -20,7 +20,7 @@ public final class ArmConstants {
     public static final double SIM_GEARING = 60.0;
     public static final double SENSOR_TO_MECHANISM_RATIO = SIM_GEARING;
     public static final MeasurementUnit MEASUREMENT_UNIT = MeasurementUnit.DEGREES;
-
+   
     // Phoenix PID/feedforward gains use mechanism rotations and rotations per second.
     public static final double kS = 0.0;
     public static final double kV = 0.0;
