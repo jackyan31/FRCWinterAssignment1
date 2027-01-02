@@ -42,6 +42,11 @@ public final class HangConstants {
     public static final double STOW_ANGLE_deg = 0.0;
     public static final double IDLE_VOLTS = 0.0;
 
+    // Climb sequence angles. The SS hang sequence assumes a monotonic rotation
+    // STOW -> LATCH -> WINCH. TODO: tune these for the real arm.
+    public static final double LATCH_ANGLE_deg = 90.0;
+    public static final double WINCH_ANGLE_deg = 150.0;
+
     public static final double VISUAL_LENGTH_m = 1.0;
     public static final double VISUAL_CANVAS_WIDTH_m = 4.0;
     public static final double VISUAL_CANVAS_HEIGHT_m = 4.0;

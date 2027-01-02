@@ -51,6 +51,9 @@ public class ControlScheme extends Controls{
 
         ss.set(Flag.HOME, OI.DR.getBackButton());
 
+        // Endgame deep hang: hold to run the climb sequence.
+        ss.set(Flag.HANG, OI.DR.getStartButton());
+
         ss.set(Flag.INTAKE, OI.DR.getRightBumperButton());
         ss.set(Flag.RELEASE, OI.DR.getLeftBumperButton());
 

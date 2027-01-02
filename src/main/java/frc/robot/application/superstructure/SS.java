@@ -1,6 +1,5 @@
 package frc.robot.application.superstructure;
 
-import frc.robot.ControlScheme;
 import frc.robot.subsystems.SubsystemBase;
 import frc.robot.subsystems.drive.Drive;
 import frc.robot.subsystems.elevator.Elevator;
@@ -8,6 +7,7 @@ import frc.robot.subsystems.elevator.Elevator.Level;
 import frc.robot.subsystems.elevator.ElevatorConstants;
 import frc.robot.subsystems.intake.Intake;
 import frc.robot.subsystems.hang.Hang;
+import frc.robot.subsystems.hang.HangConstants;
 
 import java.util.EnumSet;
 
@@ -55,8 +55,13 @@ public class SS extends SubsystemBase<SS.Command> {
         HOLDING
     }
 
+    private enum Hanging {
+        LATCHING,
+        PULLING,
+        HOLDING
+    }
+
     private static final double MANUAL_VOLTS = 2.0;
-    private static final double SCORE_LOW_HEIGHT_m = 1.2;
     private static final double SETTLE_TIME_s = 0.2;
     private static final double INTAKE_HEIGHT_m = ElevatorConstants.MIN_HEIGHT_m;
 
@@ -128,15 +133,11 @@ public class SS extends SubsystemBase<SS.Command> {
             setCommand(Command.MANUAL);
         } 
 
-        /*
         else if (has(Flag.HANG)) {
             setCommand(Command.HANGING);
+        }
 
-        } 
-        */
-       //uncomment when finishing hanging logic
-        
-        else if (has(Flag.INTAKE)) {
+else if (has(Flag.INTAKE)) {
             setCommand(Command.INTAKING);
         }
         
@@ -183,8 +184,7 @@ public class SS extends SubsystemBase<SS.Command> {
                 break;
             
             case HANGING:
-                //placeholder for hanging logic
-                intake.idle();
+                handleHanging();
                 break;
 
             case STOWING:
@@ -304,6 +304,52 @@ public class SS extends SubsystemBase<SS.Command> {
     
     }
 
+
+    /**
+     * Deep-hang sequence. Assumes a monotonic rotation STOW -> LATCH -> WINCH:
+     * LATCHING pivots the arm onto the cage, PULLING winsch the robot up, and
+     * HOLDING keeps commanding the winch target so Motion Magic actively holds.
+     * Re-entering the command resumes from the substate matching the current
+     * arm angle instead of restarting the climb. Releasing the HANG flag stops
+     * re-commanding the sequence, but the Hang subsystem keeps holding its last
+     * commanded angle.
+     */
+    private void handleHanging() {
+        // Keep the carriage low and the rollers off while climbing.
+        elevator.trackToHeight(ElevatorConstants.MIN_HEIGHT_m);
+        intake.idle();
+
+        if (firstLoop()) {
+            double currentAngle_deg = hang.getCurrentAngle();
+            if (currentAngle_deg >= HangConstants.WINCH_ANGLE_deg - HangConstants.ANGLE_TOLERANCE_deg) {
+                setSubstate(Hanging.HOLDING);
+            } else if (currentAngle_deg >= HangConstants.LATCH_ANGLE_deg - HangConstants.ANGLE_TOLERANCE_deg) {
+                setSubstate(Hanging.PULLING);
+            } else {
+                setSubstate(Hanging.LATCHING);
+            }
+        }
+
+        switch ((Hanging) getSubstate()) {
+            case LATCHING:
+                hang.goToAngle(HangConstants.LATCH_ANGLE_deg);
+                if (hang.atTargetAngle(HangConstants.ANGLE_TOLERANCE_deg)) {
+                    setSubstate(Hanging.PULLING);
+                }
+                break;
+
+            case PULLING:
+                hang.goToAngle(HangConstants.WINCH_ANGLE_deg);
+                if (hang.atTargetAngle(HangConstants.ANGLE_TOLERANCE_deg)) {
+                    setSubstate(Hanging.HOLDING);
+                }
+                break;
+
+            case HOLDING:
+                hang.goToAngle(HangConstants.WINCH_ANGLE_deg);
+                break;
+        }
+    }
 
     private void setScoreLevel(Level level) {
         boolean targetChanged;
